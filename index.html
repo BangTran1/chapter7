@@ -183,6 +183,39 @@
             opacity: 0.95;
         }
 
+        .music-controls {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 10px;
+            color: white;
+            font-size: 14px;
+        }
+
+        .play-button {
+            background: #ff7f50;
+            border: none;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+
+        .play-button:hover {
+            background: #ff5722;
+            transform: scale(1.05);
+        }
+
+        .play-button:active {
+            transform: scale(0.95);
+        }
+
         #bottom-image-container {
             position: fixed;
             bottom: 0;
@@ -223,8 +256,13 @@
         <!-- Sử phần hướng dẫn ở đây -->
         <div id="hint">Chạm vào đèn trời</div>
 
+        <!-- Điều khiển nhạc -->
+        <div class="music-controls">
+            <button id="play-music" class="play-button">🎵 Phát nhạc</button>
+        </div>
+
         <!-- Nhạc sửa nhạc nền -->
-        <audio id="bg-music" loop>
+        <audio id="bg-music" loop preload="auto" muted>
             <source src="a.mp3" type="audio/mp3">
             Trình duyệt của bạn không hỗ trợ thẻ audio.
         </audio>
@@ -381,11 +419,15 @@
         // ===== Nhạc nền =====
         const bg = document.getElementById("bg-music");
         const hint = document.getElementById("hint");
+        const playButton = document.getElementById("play-music");
         let musicStarted = false;
+        let isPlaying = false;
 
-        document.addEventListener("pointerdown", function startMusicOnce() {
+        // Hàm phát nhạc với fade in
+        function startMusic() {
             if (!musicStarted && bg) {
-
+                // Bỏ muted trước khi phát
+                bg.muted = false;
                 bg.volume = 0;
                 bg.play().then(() => {
                     let v = 0;
@@ -398,14 +440,90 @@
                         bg.volume = v;
                     }, 120);
                     musicStarted = true;
+                    isPlaying = true;
+                    playButton.textContent = "⏸️ Tạm dừng";
+                    playButton.style.background = "#ff5722";
 
                     for (let i = 0; i < 4; i++) {
                         setTimeout(createLantern, i * 300);
                     }
-                }).catch(() => { });
+                }).catch((e) => {
+                    console.log("Không thể phát nhạc:", e);
+                    // Không ẩn nút, để người dùng có thể thử lại
+                });
+            }
+        }
+
+        // Thử phát nhạc tự động khi trang tải
+        function tryAutoPlay() {
+            // Thử phát nhạc ngay lập tức
+            startMusic();
+            
+            // Nếu không được, thử lại sau 1 giây
+            setTimeout(() => {
+                if (!musicStarted) {
+                    startMusic();
+                }
+            }, 1000);
+            
+            // Nếu vẫn không được, thử lại sau 3 giây
+            setTimeout(() => {
+                if (!musicStarted) {
+                    startMusic();
+                }
+            }, 3000);
+        }
+
+        // Chạy thử autoplay khi trang tải xong
+        window.addEventListener('load', tryAutoPlay);
+        
+        // Thử autoplay ngay khi DOM ready
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', tryAutoPlay);
+        } else {
+            tryAutoPlay();
+        }
+
+        // Hàm tạm dừng/tiếp tục nhạc
+        function toggleMusic() {
+            if (!musicStarted) {
+                startMusic();
+            } else if (isPlaying) {
+                bg.pause();
+                isPlaying = false;
+                playButton.textContent = "▶️ Phát nhạc";
+                playButton.style.background = "#ff7f50";
+            } else {
+                bg.play();
+                isPlaying = true;
+                playButton.textContent = "⏸️ Tạm dừng";
+                playButton.style.background = "#ff5722";
+            }
+        }
+
+        // Sự kiện click nút phát nhạc
+        playButton.addEventListener("click", toggleMusic);
+
+        // Tự động phát nhạc khi có tương tác đầu tiên (backup)
+        document.addEventListener("pointerdown", function startMusicOnce() {
+            if (!musicStarted && bg) {
+                startMusic();
             }
             document.removeEventListener("pointerdown", startMusicOnce);
         });
+
+        // Thử phát nhạc khi có bất kỳ tương tác nào
+        document.addEventListener("touchstart", function() {
+            if (!musicStarted && bg) {
+                startMusic();
+            }
+        }, { once: true });
+
+        document.addEventListener("click", function() {
+            if (!musicStarted && bg) {
+                startMusic();
+            }
+        }, { once: true });
 
         // ===== Ẩn popup khi click ngoài =====
         document.addEventListener("click", (e) => {
@@ -415,26 +533,6 @@
             }
         });
 
-        document.addEventListener("pointerdown", function startMusicOnce() {
-            if (!musicStarted && bg) {
-                bg.volume = 0;
-                bg.play().then(() => {
-                    let v = 0;
-                    const fadeIn = setInterval(() => {
-                        v += 0.05;
-                        if (v >= 0.9) {
-                            v = 0.9;
-                            clearInterval(fadeIn);
-                        }
-                        bg.volume = v;
-                    }, 120);
-                    musicStarted = true;
-                }).catch((e) => {
-                    console.log("Không thể phát nhạc:", e);
-                });
-            }
-            document.removeEventListener("pointerdown", startMusicOnce);
-        });
 
         setTimeout(() => {
             if (hint) {
